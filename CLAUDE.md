@@ -1,0 +1,27 @@
+# MPharm Quiz
+
+A free revision quiz site for MPharm pharmacy students. Static site on GitHub Pages (lunaioi.github.io/mpharm-quiz), no custom domain, no build step. Supabase (free tier) for accounts (email + password only), saved results, the live counter and reminder emails.
+
+## Content only
+The site is for any MPharm student. Never add anything about a particular university: its name, module codes, staff or lecturer names, room or contact details, timetables, exam or assessment dates, portfolio or placement rules, past papers or exam station papers. This applies to questions, sources, docs and commit messages.
+
+## Site structure
+Home → choose year (Year 1 open; Years 2–4 locked) → module → pick topics, number, mode, which questions → quiz → results. Plus Progress and Account. Guests can use everything; their results stay on the device and move into their account when they sign up or log in.
+
+## Files
+- `index.html`: the page shell. `css/style.css`: all styling (navy, baby blue, cream; light theme only).
+- `js/app.js`: pages, hash routes, account forms, live counter. `js/quiz.js`: module page, quiz, timer, results. `js/store.js`: questions, saved results, Supabase sync. `js/ui.js`: icons, progress bars, celebration.
+- `config.js`: Supabase URL and anon key.
+- `mods.js`: `MODS`, the 5 modules and 190 topics (`m` module id, `c` topic code, `n` number, `t` title, `s` section). Module ids: `skills`, `physiology`, `wellbeing`, `law`, `chemistry`.
+- `questions.json`: one question per line, `[module, topicCode, stem, [5 options], correctIndex, explanation, source]`. 3,495 questions. `**bold**` and `^sup` are the only markup; everything else is escaped. Source may be empty.
+- `setup.sql`: tables, row level security and functions. Safe to run again. `reminders.sql`: daily emails through Brevo, run from pg_cron.
+- `vendor/`, `fonts/`: local copies of supabase-js and the fonts.
+
+## Rules
+- A question's id is `module:topicCode:position within that topic`, counting from 1. Only ever append questions to the end of a topic. Never delete, reorder or move them, or rename a module id or topic code: saved results would point at the wrong question. To fix a question, edit it in place.
+- Options are already in order: never shuffle them.
+- Only the Supabase URL and anon key go in the code. Never a service_role key, and never the Brevo key.
+- Row level security on every table, so people only see their own rows. The live counter returns totals only.
+- Answers are saved in localStorage first, then sent to Supabase (`st.out` in `store.js`), so nothing is lost offline.
+- UK English. Times and "days studied" are Europe/London.
+- When a count changes (questions, topics), update it here, in README.md and in the home page fallback text.

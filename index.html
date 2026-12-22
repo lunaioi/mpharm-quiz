@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>MPharm Quiz: free revision for pharmacy students</title>
+<meta name="description" content="Free multiple-choice revision for MPharm pharmacy students. Thousands of exam-style questions with explanations, and your progress saved as you go.">
+<meta name="theme-color" content="#14264d">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/figtree.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<a class="skip" href="#view">Skip to content</a>
+<header id="top">
+  <div class="wrap bar">
+    <a class="brand" href="#/"><svg viewBox="0 0 32 32" aria-hidden="true"><g transform="rotate(-45 16 16)"><path d="M16 9h7a7 7 0 0 1 0 14h-7z" fill="#a9d4f5"/><path d="M16 9H9a7 7 0 0 0 0 14h7z" fill="#fbf5e6"/></g></svg>MPharm Quiz</a>
+    <p id="live" hidden aria-label="People studying"></p>
+    <nav id="nav" aria-label="Main"></nav>
+  </div>
+</header>
+<main id="view" class="wrap" tabindex="-1"><p class="loading">Loading…</p></main>
+<div id="toast" role="status" aria-live="polite"></div>
+<noscript><p class="wrap">MPharm Quiz needs JavaScript switched on.</p></noscript>
+<script src="config.js"></script>
+<script src="mods.js"></script>
+<script src="vendor/supabase.js" defer></script>
+<script src="js/app.js" type="module"></script>
+</body>
+</html>
