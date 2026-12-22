@@ -7,30 +7,43 @@ const view = $('#view'), root = location.origin + location.pathname;
 const REMINDERS = [['morning', 'Morning', '8am'], ['afternoon', 'Afternoon', '1pm'], ['evening', 'Evening', '6pm']];
 
 /* ---------- home ---------- */
-const DEMO = { stem: 'Which body regulates pharmacists and pharmacies in Great Britain?', ok: 1, opts: ['British Pharmaceutical Students Association', 'General Pharmaceutical Council', 'Medicines and Healthcare products Regulatory Agency', 'Pharmacy Schools Council', 'Royal Pharmaceutical Society'], why: 'The GPhC regulates pharmacists, pharmacy technicians and registered pharmacies. The MHRA regulates medicines rather than people.' };
+const DEMO = [
+  { stem: 'Which body regulates pharmacists and pharmacies in Great Britain?', ok: 1, opts: ['British Pharmaceutical Students Association', 'General Pharmaceutical Council', 'Medicines and Healthcare products Regulatory Agency', 'Pharmacy Schools Council', 'Royal Pharmaceutical Society'], why: 'The GPhC regulates pharmacists, pharmacy technicians and registered pharmacies. The MHRA regulates medicines rather than people.' },
+  { stem: 'Taking tetracycline with an iron or calcium-containing product reduces its effect because of:', ok: 0, opts: ['Chelation in the gut reducing absorption', 'Enzyme induction', 'Increased renal excretion', 'Pharmacodynamic antagonism', 'Protein binding displacement'], why: 'Metal ions such as iron and calcium form insoluble complexes with tetracyclines, so less is absorbed.' },
+  { stem: 'Which instruction should be given after the use of an inhaled corticosteroid?', ok: 2, opts: ['Clean the device with hot soapy water daily', 'Hold the breath for at least thirty seconds', 'Rinse the mouth out after use', 'Shake the device after rather than before use', 'Use the inhaler only when symptoms occur'], why: 'Rinsing reduces the steroid left in the mouth and throat, and so reduces oral thrush and hoarseness.' },
+];
+const demo = { i: 0, a: null };   // kept here so a background refresh doesn't lose the answer
+const JOIN = '<a class="btn light" href="#/signup">Create free account</a>', START = '<a class="btn light" href="#/years">Start revising</a>';
+const SHORT = { skills: 'Skills', physiology: 'Physiology', wellbeing: 'Wellbeing', law: 'Law', chemistry: 'Chemistry' };
 function home() {
-  const count = S.Q.length ? num(S.Q.length) : 'Nearly 3,500';
+  const mine = S.user && S.Q.length, rows = mine ? MODS.map(m => [SHORT[m.m], score(q => q.m === m.m).p]) : [['Law', 82], ['Physiology', 57], ['Chemistry', 31]];
   view.innerHTML = `
-    <section class="hero"><div><h1>Pharmacy revision, one question at a time</h1>
-      <p>${count} exam-style questions for MPharm students, each with an explanation. Your progress is saved as you go. It's free.</p>
-      <div class="acts">${S.user ? '<a class="btn" href="#/years">Start revising</a><a class="btn ghost" href="#/progress">My progress</a>'
-        : '<a class="btn" href="#/signup">Create account</a><a class="btn ghost" href="#/login">Log in</a>'}</div>
-      ${S.user ? '' : '<p class="alt"><a href="#/years">Try it without an account</a></p>'}</div>
-      <div class="card demo"><p class="meta"><b>Try one</b></p><h2>${DEMO.stem}</h2><div class="opts" id="demo"></div><div class="fb good" aria-live="polite" hidden></div></div></section>
+    <section class="hero"><div><h1>Know it before<br>the exam asks</h1><p>${S.Q.length ? num(S.Q.length) : 'Nearly 3,500'} free MPharm questions with every answer explained.</p></div>
+      <div class="acts">${S.user ? START + '<a class="btn glass" href="#/progress">My progress</a>' : JOIN + '<a class="btn glass" href="#/years">Start a quiz</a>'}</div></section>
+    <section class="demo" id="tester"></section>
     ${resumeCard()}
-    <h2>What's in Year 1</h2>
-    <ul class="list">${MODS.map(m => `<li>${icon(m.m)}<span><b>${esc(m.name)}</b><small>${m.topics.length} topics${S.Q.length ? ` · ${plural(S.Q.filter(q => q.m === m.m).length, 'question')}` : ''}</small></span></li>`).join('')}</ul>
-    <h2>How it works</h2>
-    <p>Pick a module and the topics you want, choose how many questions, and go. Practice mode explains each answer straight away. Exam mode keeps the answers until the end. Come back later for the ones you got wrong, flagged or haven't tried.</p>`;
-  const draw = a => {
-    $('#demo').innerHTML = DEMO.opts.map((o, k) => { const c = a === undefined ? '' : k === DEMO.ok ? 'ok' : k === a ? 'bad' : 'dim';
-      return `<button class="opt ${c}${c ? ' just' : ''}" data-k="${k}" ${c ? 'disabled' : ''}><b>${c === 'ok' ? icon('tick') : c === 'bad' ? icon('cross') : 'ABCDE'[k]}</b><span>${o}</span></button>`; }).join('');
-    if (a === undefined) return;
-    const fb = $('.demo .fb'), ok = a === DEMO.ok; fb.hidden = false; fb.className = 'fb ' + (ok ? 'good' : 'no');
-    fb.innerHTML = `<h2>${ok ? 'Correct' : 'Not quite. The answer is B.'}</h2><p>${DEMO.why}</p>`;
+    <div class="two"><section class="panel"><h2>Year 1 modules</h2>${MODS.map(m => `<a class="go-mod" href="#/module/${m.m}"><b>${esc(m.name)}</b><span>${S.Q.length ? plural(S.Q.filter(q => q.m === m.m).length, 'question') : `${m.topics.length} topics`}</span></a>`).join('')}</section>
+    <section class="panel me"><h2>${S.user ? 'How you\'re doing' : 'See what to revise next'}</h2><p>${S.user ? 'How much of each module you\'ve got right so far.' : 'An account saves your answers, finds your weakest topics and keeps your streak.'}</p>
+      ${S.user && !mine ? '' : `<ul>${rows.map(([n, p]) => `<li>${n}${bar(p, n)}<span>${p}%</span></li>`).join('')}</ul>`}
+      ${S.user ? '<a class="btn" href="#/progress">See my progress</a>' : '<a class="btn" href="#/signup">Create free account</a><small>Example results</small>'}</section></div>`;
+  $('#tester').onclick = e => {
+    const b = e.target.closest('[data-k]');
+    if (b && demo.a === null) {
+      demo.a = +b.dataset.k; drawDemo(true);
+      $('.after').scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
+    } else if (e.target.closest('#another')) { demo.i++; demo.a = null; drawDemo(); $('#tester').scrollIntoView({ block: 'nearest' }); $('#demo button').focus({ preventScroll: true }); }
   };
-  $('#demo').onclick = e => { const b = e.target.closest('[data-k]'); if (b) draw(+b.dataset.k); };
-  draw();
+  drawDemo();
+}
+function drawDemo(just) {
+  const d = DEMO[demo.i], a = demo.a, done = a !== null, right = a === d.ok;
+  $('#tester').innerHTML = `<p class="meta"><span>Try one now</span><span>${demo.i + 1} of ${DEMO.length}</span></p><h2>${d.stem}</h2>
+    <div class="opts" id="demo">${d.opts.map((o, k) => { const c = !done ? '' : k === d.ok ? 'ok' : k === a ? 'bad' : 'dim';
+      return `<button class="opt ${c}${just ? ' just' : ''}" data-k="${k}" ${done ? 'disabled' : ''}><b>${c === 'ok' ? icon('tick') : c === 'bad' ? icon('cross') : 'ABCDE'[k]}</b><span>${o}</span></button>`; }).join('')}</div>
+    <div aria-live="polite">${done ? `<div class="after"><div><h3>${right ? 'Correct' : `Not quite. The answer is ${'ABCDE'[d.ok]}.`}</h3><p>${d.why}</p></div>
+      <div class="join"><h3>${S.user ? 'Ready for more?' : right ? 'Nice. Start your streak' : 'Get it right next time'}</h3>
+      <p>${S.user ? 'Pick a module and carry on.' : right ? 'A free account saves your answers and counts your days.' : 'A free account saves the ones you miss so you can try them again.'}</p>
+      <div class="acts">${S.user ? START : JOIN}${demo.i < DEMO.length - 1 ? '<button class="btn glass" id="another">Next question</button>' : S.user ? '' : '<a class="btn glass" href="#/years">Try a full quiz</a>'}</div></div></div>` : ''}</div>`;
 }
 
 /* ---------- years and modules ---------- */
@@ -44,7 +57,7 @@ function years() {
 function year1() {
   view.innerHTML = `<a class="back" href="#/years">All years</a><h1>Year 1</h1>${resumeCard()}<div class="grid mods">${MODS.map(m => {
     const s = score(q => q.m === m.m);
-    return `<a class="card mod" href="#/module/${m.m}">${icon(m.m)}<h2>${esc(m.name)}</h2><p>${plural(s.n, 'question')} · ${m.topics.length} topics</p>${bar(s.p, m.name + ' answered correctly')}<p class="pct">${s.p}% correct so far</p></a>`; }).join('')}</div>`;
+    return `<a class="card mod" href="#/module/${m.m}"><h2>${esc(m.name)}</h2><p>${plural(s.n, 'question')} · ${m.topics.length} topics</p>${bar(s.p, m.name + ' answered correctly')}<p class="pct">${s.p}% correct so far</p></a>`; }).join('')}</div>`;
 }
 
 /* ---------- progress ---------- */
@@ -142,7 +155,7 @@ function unsubscribe(token) {
 /* ---------- navigation ---------- */
 const PAGES = { '': ['', home], years: ['Choose your year', years, 1], year: ['Year 1', year1, 1], quiz: ['Quiz', quizPage, 1], results: ['Results', resultsPage, 1], progress: ['My progress', progress, 1],
   login: ['Log in', login], signup: ['Create account', signup], forgot: ['Reset password', () => forgot()], 'new-password': ['New password', newPassword], account: ['Account', account] };
-let shown = null;
+let shown = null, entering;
 async function route(refresh) {
   const hash = location.hash, [, name = '', arg = ''] = hash.split('/');
   const token = new URLSearchParams(location.search).get('unsubscribe');
@@ -150,7 +163,7 @@ async function route(refresh) {
   let page = PAGES[name], m;
   if (name === 'module') { m = MODS.find(x => x.m === arg); page = m && [m.name, () => modulePage(m), 1]; }
   if (!page || (name === 'year' && arg !== '1')) return location.replace('#/');
-  document.body.classList.toggle('quizzing', name === 'quiz'); nav(name);
+  document.body.classList.toggle('quizzing', name === 'quiz'); document.body.classList.toggle('at-home', !name); nav(name);
   document.title = (page[0] ? page[0] + ' · ' : '') + 'MPharm Quiz';
   if (page[2] && !S.Q.length) {
     if (!refresh) view.innerHTML = '<p class="loading">Loading questions…</p>';
@@ -160,13 +173,15 @@ async function route(refresh) {
     if (location.hash !== hash) return;
   }
   page[1]();
+  if (!refresh) { view.classList.add('enter'); clearTimeout(entering); entering = setTimeout(() => view.classList.remove('enter'), 900); }
   if (!refresh && shown !== null) { scrollTo(0, 0); view.focus({ preventScroll: true }); }
   shown = hash;
 }
 function nav(name) {
   const here = { login: 'account', signup: 'account', forgot: 'account', account: 'account', progress: 'progress', years: 'study', year: 'study', module: 'study', quiz: 'study', results: 'study' }[name];
-  $('#nav').innerHTML = [['study', 'years', 'Study'], ['progress', 'progress', 'Progress'], ['account', S.user ? 'account' : 'login', S.user ? 'Account' : 'Log in']]
+  $('#nav').innerHTML = [['study', 'years', 'Study'], ['progress', 'progress', 'Progress']]
     .map(([k, h, l]) => `<a href="#/${h}" ${k === here ? 'aria-current="page"' : ''}>${l}</a>`).join('');
+  const a = $('#acct'); a.href = S.user ? '#/account' : '#/login'; a.textContent = S.user ? 'Account' : 'Log in'; a.toggleAttribute('aria-current', here === 'account');
 }
 addEventListener('hashchange', () => { if (!/access_token|error=/.test(location.hash)) route(); });
 $('.skip').onclick = e => { e.preventDefault(); view.focus(); };
@@ -195,4 +210,4 @@ if (S.recovering) { history.replaceState(null, '', '#/new-password'); await rout
 else if (landed.get('error')) { history.replaceState(null, '', '#/forgot'); nav('forgot'); forgot('That link has expired or was already used. Enter your email to get a new one.'); shown = ''; }
 else { if (landed.get('access_token')) history.replaceState(null, '', '#/years'); await route(); }
 if (S.sb) { poll(); setInterval(poll, 60000); document.addEventListener('visibilitychange', poll); }
-S.loadQuestions().then(() => { if (!location.hash.split('/')[1] && !new URLSearchParams(location.search).has('unsubscribe') && !document.querySelector('.demo .ok')) route(true); }).catch(() => {});
+S.loadQuestions().then(() => { if (!location.hash.split('/')[1] && !new URLSearchParams(location.search).has('unsubscribe')) route(true); }).catch(() => {});

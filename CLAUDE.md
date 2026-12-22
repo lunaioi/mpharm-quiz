@@ -25,3 +25,5 @@ Home → choose year (Year 1 open; Years 2–4 locked) → module → pick topic
 - Answers are saved in localStorage first, then sent to Supabase (`st.out` in `store.js`), so nothing is lost offline.
 - UK English. Times and "days studied" are Europe/London.
 - When a count changes (questions, topics), update it here, in README.md and in the home page fallback text.
+- The home page tester questions are the `DEMO` list in `js/app.js`. After every answer, right or wrong, guests are asked to create an account.
+- Look: compact, navy, baby blue and cream, glass-style buttons. The pill logo is the only decorative icon. Hover effects sit inside `@media(hover:hover)`.

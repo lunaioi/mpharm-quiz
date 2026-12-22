@@ -7,11 +7,6 @@ export const num = n => n.toLocaleString('en-GB');
 export const plural = (n, one, many = one + 's') => `${num(n)} ${n === 1 ? one : many}`;
 
 const ICONS = {
-  skills: '<path d="M7 3h10v18H7zM10 7h4M10 12h.01M14 12h.01M10 16h.01M14 16h.01"/>',
-  physiology: '<path d="M3 12h4l2-6 4 12 2-6h6"/>',
-  wellbeing: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
-  law: '<path d="M12 4v16M8 20h8M5 7h14M5 7l-2.5 6h5zM19 7l-2.5 6h5z"/>',
-  chemistry: '<path d="M10 3h4M11 3v6l-5.5 9.5A1.7 1.7 0 0 0 7 21h10a1.7 1.7 0 0 0 1.5-2.5L13 9V3M8.5 15h7"/>',
   lock: '<rect x="6" y="11" width="12" height="9" rx="2"/><path d="M9 11V8a3 3 0 0 1 6 0v3"/>',
   tick: '<path d="M5 13l4 4 10-10"/>', cross: '<path d="M7 7l10 10M17 7L7 17"/>',
   flag: '<path d="M6 21V4h11l-2 4 2 4H6"/>', clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
