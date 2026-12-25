@@ -1,6 +1,8 @@
 // Module page (set up a quiz), the quiz itself, and the results.
 import { $, esc, md, num, plural, icon, pct, bar, clock, duration, celebrate } from './ui.js';
-import { Q, byId, TOPIC, st, save, recordAnswer, toggleFlag, studyPing } from './store.js';
+import { Q, byId, TOPIC, st, save, uuid, recordAnswer, toggleFlag, studyPing } from './store.js';
+import { mountPaper, openPage, closePaper } from './paper.js';
+import { mountCalc, foldCalc } from './calc.js';
 
 const L = 'ABCDE';
 const COUNTS = [[10, '10'], [20, '20'], [50, '50'], [100, '100'], ['all', 'All']];
@@ -84,7 +86,7 @@ function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.ra
 export function startRun(ids, mode, count = 'all', from = '') {
   ids = shuffle(ids.slice()); if (count !== 'all') ids = ids.slice(0, count);   // questions are shuffled, options never are
   if (!ids.length) return;
-  st.run = { ids, ans: ids.map(() => null), slots: ids.map(() => null), i: 0, mode, ms: 0, from };
+  st.run = { ids, ans: ids.map(() => null), slots: ids.map(() => null), pages: ids.map(uuid), i: 0, mode, ms: 0, from };
   save(); fresh = true;
   if (location.hash === '#/quiz') quizPage(); else location.hash = '#/quiz';
 }
@@ -105,14 +107,16 @@ setInterval(tick, 1000);
 document.addEventListener('visibilitychange', () => { if (document.hidden) { tick0(); if (st.run) save(); } last = performance.now(); });
 function tick0() { if (inQuiz() && last) st.run.ms += Math.min(performance.now() - last, 3000); }
 addEventListener('pagehide', () => { if (st.run) save(); });
+addEventListener('hashchange', () => { if (location.hash !== '#/quiz') { document.body.classList.remove('tooled', 'both', 'sheeted'); closePaper(); } });
 function ping() { lastPing = performance.now(); studyPing().then(s => s && onStats(s)).catch(() => {}); }
 
 export function quizPage() {
   const r = st.run;
   if (!r || r.ids.some(id => !byId.has(id))) { st.run = null; save(); location.replace('#/year/1'); return; }
+  r.pages ||= r.slots.map(s => s || uuid());
   if (fresh) { last = performance.now(); fresh = false; }
   $('#view').innerHTML = `
-    <div class="qhead"><div class="qtop"><p id="where"></p><p class="timer" aria-label="Time so far">${icon('clock')}<span id="clock">${clock(r.ms)}</span></p></div>
+    <div id="duo"><div class="left"><div class="qhead"><div class="qtop"><p id="where"></p><button class="btn small" id="work" aria-expanded="false" aria-controls="sheet">${icon('pen')}<span>Working out</span></button><button class="btn small" id="sums" aria-label="Calculator" aria-expanded="false" aria-controls="calc">${icon('calc')}<span>Calculator</span></button><p class="timer" aria-label="Time so far">${icon('clock')}<span id="clock">${clock(r.ms)}</span></p></div>
     <div id="pbar"></div></div>
     <article id="q"></article>
     <div class="ctl">
@@ -121,11 +125,28 @@ export function quizPage() {
       <button class="btn ghost" id="end">Finish</button>
       <button class="btn" id="next"></button>
     </div>
-    <p class="kb">Keyboard: A to E or 1 to 5 to answer, Enter for next, left arrow to go back.</p>`;
+    <p class="kb">Keyboard: A to E or 1 to 5 to answer, Enter for next, left arrow to go back.</p></div><div class="side"><section id="calc" aria-label="Calculator" hidden></section><section id="sheet" aria-label="Working out" hidden></section></div></div>`;
+  const shut = name => () => { tool(name, false); $(TOOLS[name][0]).focus({ preventScroll: true }); };
+  mountPaper($('#sheet'), shut('paper')); mountCalc($('#calc'), shut('calc'));
+  $('#sheet').addEventListener('click', () => { if (st.run?.calc) foldCalc(true); });
+  $('#work').onclick = () => tool('paper', !st.run.paper, true); $('#sums').onclick = () => tool('calc', !st.run.calc, true);
   $('#prev').onclick = () => go(-1); $('#next').onclick = () => go(1); $('#end').onclick = finish;
   $('#flag').onclick = e => { toggleFlag(st.run.ids[st.run.i]); drawFlag(); if (e.detail) $('#flag').blur(); };   // so Enter still means Next after a mouse click
   $('#q').onclick = e => { const b = e.target.closest('[data-k]'); if (b && !b.disabled) answer(+b.dataset.k); };
-  draw();
+  draw(); tool('paper', !!r.paper); tool('calc', !!r.calc);
+}
+// Show or hide the paper ('paper') or calculator ('calc'). They stay open from one question to the next, and the paper gets a new page each time.
+const TOOLS = { paper: ['#work', '#sheet'], calc: ['#sums', '#calc'] };
+const narrow = () => !matchMedia('(min-width:900px)').matches;
+function tool(name, on, tapped) {
+  const r = st.run, [button, panel] = TOOLS[name]; r[name] = on; save();
+  $(panel).hidden = !on; $(button).setAttribute('aria-expanded', on);
+  document.body.classList.toggle('tooled', !!(r.paper || r.calc)); document.body.classList.toggle('both', !!(r.paper && r.calc)); document.body.classList.toggle('sheeted', !!r.paper);
+  if (on) foldCalc(name === 'paper');
+  $('#duo').style.setProperty('--head', $('.qhead').offsetHeight + 'px'); $('#duo').style.setProperty('--ctl', $('.ctl').offsetHeight + 'px');
+  if (name === 'paper') { if (on) openPage(r.pages[r.i], r.ids[r.i]); else closePaper(); }
+  else if (on && tapped) $('#calc').focus({ preventScroll: true });
+  if (on && tapped && narrow()) scrollBy({ top: $('.qhead').getBoundingClientRect().top, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
 }
 function drawFlag() {
   const on = !!st.f[st.run.ids[st.run.i]], b = $('#flag');
@@ -133,13 +154,13 @@ function drawFlag() {
 }
 function draw(just) {
   const r = st.run, q = byId.get(r.ids[r.i]), t = TOPIC[q.topic], a = r.ans[r.i], show = a !== null && r.mode === 'practice', ok = a === q.ok;
-  $('#where').textContent = `Question ${r.i + 1} of ${r.ids.length}`;
+  $('#where').innerHTML = `<span>Question </span>${r.i + 1} of ${r.ids.length}`;
   $('#pbar').innerHTML = bar(Math.round(100 * (r.i + 1) / r.ids.length), 'Quiz progress');
   let run = 0; if (show && ok) for (let i = r.i; i >= 0 && r.ans[i] === byId.get(r.ids[i]).ok; i--) run++;
   $('#q').innerHTML = `
     <p class="meta"><b>${esc(t.mod)}</b> ${esc(t.t)}</p>
     <h1 class="stem">${md(q.stem)}</h1>
-    <div class="opts">${q.opts.map((o, k) => {
+    <div class="opts${q.opts.every(o => o.length < 7) ? ' tiny' : ''}">${q.opts.map((o, k) => {
       const c = show ? (k === q.ok ? 'ok' : k === a ? 'bad' : 'dim') : k === a ? 'pick' : '';
       return `<button class="opt ${c}${just ? ' just' : ''}" data-k="${k}" ${show ? 'disabled' : `aria-pressed="${k === a}"`}><b>${c === 'ok' ? icon('tick') : c === 'bad' ? icon('cross') : L[k]}</b><span>${md(o)}${c === 'ok' ? '<i class="sr">, correct answer</i>' : c === 'bad' ? '<i class="sr">, your answer</i>' : ''}</span></button>`;
     }).join('')}</div>
@@ -148,17 +169,17 @@ function draw(just) {
   $('#prev').disabled = r.i === 0;
   $('#next').textContent = r.i === r.ids.length - 1 ? 'See results' : 'Next';
   $('#next').disabled = r.mode === 'practice' && a === null;
-  drawFlag();
+  drawFlag(); if (r.paper && $('#paper')) openPage(r.pages[r.i], q.id);
 }
 function answer(k) {
   const r = st.run; if (!r || k > 4 || (r.mode === 'practice' && r.ans[r.i] !== null)) return;
   const q = byId.get(r.ids[r.i]);
-  r.ans[r.i] = k; r.slots[r.i] = recordAnswer(q, k, r.mode, r.slots[r.i]); save();
+  r.ans[r.i] = k; r.slots[r.i] = recordAnswer(q, k, r.mode, r.slots[r.i], r.pages[r.i]); save();
   lastAct = performance.now(); if (lastAct - lastPing > 45000 || !lastPing) ping();
   draw(true);
   const f = r.mode === 'practice' ? $('#next') : $(`[data-k="${k}"]`); f.focus({ preventScroll: true });
   if (r.mode === 'practice') {                        // bring the explanation into view above the button bar
-    const over = $('.fb').getBoundingClientRect().bottom - ($('.ctl').getBoundingClientRect().top - 12);
+    const over = $('.fb').getBoundingClientRect().bottom - ($(r.calc && narrow() ? '#calc' : '.ctl').getBoundingClientRect().top - 12);
     if (over > 0) scrollBy({ top: Math.min(over, $('.opts').getBoundingClientRect().top - 72), behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
   }
 }
@@ -177,7 +198,8 @@ addEventListener('keydown', e => {
 });
 
 /* ---------- results ---------- */
-function finish() {
+async function finish() {
+  const run = st.run; if (run?.paper) await closePaper(); if (!run || st.run !== run) return;
   tick0(); last = performance.now();
   const r = st.run; st.last = { ids: r.ids, ans: r.ans, ms: r.ms, mode: r.mode, from: r.from }; st.run = null; save();
   party = r.ans.some(a => a !== null);
@@ -206,7 +228,7 @@ export function resultsPage() {
     <h2>Questions to look at again</h2>
     ${wrong.length ? wrong.map(({ q, a }) => `<article class="card rev"><p class="meta">${esc(TOPIC[q.topic].t)}</p><h3>${md(q.stem)}</h3>
       <p class="y">${a === null ? 'Skipped' : `Your answer: ${L[a]}. ${md(q.opts[a])}`}</p><p class="c">Correct: ${L[q.ok]}. ${md(q.opts[q.ok])}</p>
-      <p>${md(q.why)}</p>${q.ref ? `<small>Source: ${esc(q.ref)}</small>` : ''}</article>`).join('') : '<p>None. Every answer was right.</p>'}`;
+      <p>${md(q.why)}</p>${q.ref ? `<small>Source: ${esc(q.ref)}</small>` : ''}<a class="see" href="#/workbook/${q.id.replaceAll(':', '/')}">See it in my workbook</a></article>`).join('') : '<p>None. Every answer was right.</p>'}`;
   if (wrong.length) $('#retry').onclick = () => startRun(wrong.map(x => x.q.id), r.mode, 'all', r.from);
   if (party) { party = false; celebrate(); }
 }

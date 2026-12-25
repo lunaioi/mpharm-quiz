@@ -1,6 +1,8 @@
 // Questions, the person's results, and saving them.
 // Every answer goes into localStorage first, then to Supabase if logged in,
 // so nothing is lost when the signal drops. Guests stay on localStorage only.
+import { getPage, putPage, delPage, pagesOf, movePages, clearPages, unpack } from './ink.js';
+
 export const configured = !!(SUPABASE_URL && SUPABASE_ANON_KEY);
 export const sb = configured && window.supabase
   ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
@@ -47,11 +49,12 @@ export function streak() {
   while (st.d[k(t)]) { n++; t -= 864e5; }
   return n;
 }
-const uuid = () => crypto.randomUUID();
+export const uuid = () => crypto.randomUUID();
 
 // slot = the attempt's own id, so changing an answer in Exam mode updates it rather than adding another.
-export function recordAnswer(q, choice, mode, slot) {
-  const id = slot || uuid(), now = Date.now(), right = choice === q.ok;
+// page = the id already given to this question's working out, so the two stay together.
+export function recordAnswer(q, choice, mode, slot, page) {
+  const id = slot || page || uuid(), now = Date.now(), right = choice === q.ok;
   st.a[q.id] = [right ? 1 : 0, now, choice];
   if (!slot) st.d[ukDay(now)] = (st.d[ukDay(now)] || 0) + 1;
   st.out[id] = { id, question_id: q.id, choice, correct: right, mode, answered_at: new Date(now).toISOString() };
@@ -86,6 +89,7 @@ async function work(pull) {
   if (!mine()) return false;
   flags.forEach(([k, v]) => { if (st.fout[k] === v) delete st.fout[k]; });
   save();
+  if (!await sendPages(me, mine)) return false;
   if (!pull) return true;
 
   const all = async (table, cols, order) => {
@@ -110,7 +114,58 @@ async function work(pull) {
   save(); emit(); return true;
 }
 addEventListener('online', () => sync());
-document.addEventListener('visibilitychange', () => { if (document.hidden && user && waiting()) sync(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && user && (waiting() || unsent)) sync(); });
+
+/* ---------- working out ---------- */
+// Pages are saved on this device first (ink.js), then sent to the account.
+let unsent = true;
+export let inkOff = false;                           // the database hasn't got the workings table yet
+const owner = () => user ? 'u:' + user.id : 'guest';
+export const loadPage = async id => unpack((await getPage(owner(), id))?.ink);
+export async function savePage(id, qid, ink) {
+  const who = owner(), old = await getPage(who, id); if (!old && !ink) return;
+  await putPage({ owner: who, id, qid, at: old?.at || Date.now(), ink, dirty: 1 });
+  unsent = true; queueSync();
+}
+async function sendPages(me, mine) {
+  const who = 'u:' + me, todo = (await pagesOf(who)).filter(p => p.dirty);
+  try {
+    for (const p of todo) {
+      if (!mine()) return false;
+      if (p.ink) must(await sb.from('workings').upsert([{ id: p.id, user_id: me, question_id: p.qid, ink: p.ink, made_at: new Date(p.at).toISOString() }], { onConflict: 'id' }));
+      else must(await sb.from('workings').delete().eq('id', p.id));
+      const cur = await getPage(who, p.id);           // written on again while it was sending? leave it for next time
+      if (cur && cur.ink === p.ink) await (p.ink ? putPage({ ...cur, dirty: 0 }) : delPage(cur));
+    }
+    if (todo.length) inkOff = false; unsent = false;
+  } catch (e) { inkOff = /PGRST205|42P01/.test(e.code); if (!inkOff) throw e; }
+  return mine();
+}
+// Every attempt at one topic's questions, oldest first, with its page.  {tries: Map(question id -> [{id, at, choice, ink}]), offline}
+export async function topicHistory(topic) {
+  const at = {}, who = owner(), put = (id, qid, v) => at[id] = { ...at[id], id, qid, ...v }; let offline = false;
+  if (user && sb && !navigator.onLine) offline = true;
+  else if (user && sb) {
+    const get = async (table, cols, by) => {
+      const got = [];
+      for (let i = 0; ; i += 500) { const part = must(await sb.from(table).select(cols).like('question_id', topic + ':%').order(by).order('id').range(i, i + 499)); got.push(...part); if (part.length < 500) return got; }
+    };
+    const [a, p] = await Promise.allSettled([get('attempts', 'id,question_id,choice,answered_at', 'answered_at'), get('workings', 'id,question_id,ink,made_at', 'made_at')]);
+    if (p.status === 'fulfilled') { inkOff = false; p.value.forEach(r => put(r.id, r.question_id, { at: Date.parse(r.made_at), ink: r.ink })); }
+    else inkOff = /PGRST205|42P01/.test(p.reason.code);
+    if (a.status === 'fulfilled') a.value.forEach(r => put(r.id, r.question_id, { at: Date.parse(r.answered_at), choice: r.choice }));
+    offline = a.status === 'rejected' || p.status === 'rejected' && !inkOff;
+  }
+  for (const p of await pagesOf(who)) if (p.qid.startsWith(topic + ':')) put(p.id, p.qid, { at: at[p.id]?.at || p.at, ink: p.ink });
+  for (const r of Object.values(st.out)) if (r.question_id.startsWith(topic + ':')) put(r.id, r.question_id, { at: Date.parse(r.answered_at), choice: r.choice });
+  const tries = new Map();
+  for (const x of Object.values(at).sort((a, b) => a.at - b.at)) if (x.ink || x.choice !== undefined) { if (!tries.has(x.qid)) tries.set(x.qid, []); tries.get(x.qid).push(x); }
+  if (offline) for (const [qid, a] of Object.entries(st.a)) if (qid.startsWith(topic + ':')) {   // at least show the latest answer
+    const l = tries.get(qid) || []; if (l.some(x => x.choice !== undefined)) continue;
+    const near = l.find(x => Math.abs(x.at - a[1]) < 36e5); if (near) near.choice = a[2]; else l.push({ at: a[1], choice: a[2] }); tries.set(qid, l);
+  }
+  return { tries, offline };
+}
 
 /* ---------- accounts ---------- */
 export let recovering = /type=recovery/.test(location.hash);
@@ -130,6 +185,7 @@ function setUser(u) {
     st.run = guest.run || st.run; st.last = guest.last || st.last;
     localStorage.removeItem('mpq:guest'); save();
     moved = n;
+    const to = 'u:' + u.id; chain = chain.then(() => movePages('guest', to)).catch(() => {});
   }
   emit(); if (user) sync(true);
 }
@@ -146,10 +202,11 @@ export async function initAuth(onRecovery) {
 }
 export async function logOut() {
   await sync();
-  const key = KEY(), clean = !waiting();
+  const key = KEY(), who = owner(), clean = !waiting();
   must(await sb.auth.signOut({ scope: 'local' }));
   setUser(null);
-  if (clean) localStorage.removeItem(key);            // unsent answers stay for the next log in
+  if (clean) localStorage.removeItem(key);            // unsent answers and pages stay for the next log in
+  await clearPages(who, true);
 }
 export async function saveReminder(on, slot) {
   must(await sb.from('profiles').update({ reminder_on: on, reminder_slot: slot }).eq('user_id', user.id));
@@ -158,6 +215,7 @@ export async function saveReminder(on, slot) {
 export async function resetProgress() {
   clearTimeout(timer);
   if (user) { await sync(); must(await sb.rpc('reset_progress')); }
+  await clearPages(owner());
   st = blank(); save(); emit();
 }
 

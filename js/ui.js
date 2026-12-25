@@ -9,6 +9,8 @@ export const plural = (n, one, many = one + 's') => `${num(n)} ${n === 1 ? one :
 const ICONS = {
   lock: '<rect x="6" y="11" width="12" height="9" rx="2"/><path d="M9 11V8a3 3 0 0 1 6 0v3"/>',
   tick: '<path d="M5 13l4 4 10-10"/>', cross: '<path d="M7 7l10 10M17 7L7 17"/>',
+  calc: '<rect x="5" y="3" width="14" height="18" rx="2.5"/><path d="M9 7.5h6M9 12h.01M12 12h.01M15 12h.01M9 16h.01M12 16h.01M15 16h.01"/>',
+  pen: '<path d="M4 20l1-4L16 5l3 3L8 19z"/>', rubber: '<path d="M9 20l-5-5L14 5l6 6-9 9zM9 10l6 6M9 20h11"/>', undo: '<path d="M9 6L4 11l5 5M4 11h10a4.5 4.5 0 0 1 0 9h-2"/>',
   flag: '<path d="M6 21V4h11l-2 4 2 4H6"/>', clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
 };
 export const icon = n => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n] || ''}</svg>`;

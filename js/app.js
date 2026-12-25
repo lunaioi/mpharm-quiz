@@ -2,6 +2,7 @@
 import { $, esc, num, plural, icon, pct, bar, toast } from './ui.js';
 import * as S from './store.js';
 import { modulePage, quizPage, resultsPage, resumeCard, startRun, topicRow, setStatsHandler } from './quiz.js';
+import { bookPage } from './book.js';
 
 const view = $('#view'), root = location.origin + location.pathname;
 const REMINDERS = [['morning', 'Morning', '8am'], ['afternoon', 'Afternoon', '1pm'], ['evening', 'Evening', '6pm']];
@@ -23,7 +24,7 @@ function home() {
     <section class="demo" id="tester"></section>
     ${resumeCard()}
     <div class="two"><section class="panel"><h2>Year 1 modules</h2>${MODS.map(m => `<a class="go-mod" href="#/module/${m.m}"><b>${esc(m.name)}</b><span>${S.Q.length ? plural(S.Q.filter(q => q.m === m.m).length, 'question') : `${m.topics.length} topics`}</span></a>`).join('')}</section>
-    <section class="panel me"><h2>${S.user ? 'How you\'re doing' : 'See what to revise next'}</h2><p>${S.user ? 'How much of each module you\'ve got right so far.' : 'An account saves your answers, finds your weakest topics and keeps your streak.'}</p>
+    <section class="panel me"><h2>${S.user ? 'How you\'re doing' : 'See what to revise next'}</h2><p>${S.user ? 'How much of each module you\'ve got right so far.' : 'An account saves your answers and working out, finds your weakest topics and keeps your streak.'}</p>
       ${S.user && !mine ? '' : `<ul>${rows.map(([n, p]) => `<li>${n}${bar(p, n)}<span>${p}%</span></li>`).join('')}</ul>`}
       ${S.user ? '<a class="btn" href="#/progress">See my progress</a>' : '<a class="btn" href="#/signup">Create free account</a><small>Example results</small>'}</section></div>`;
   $('#tester').onclick = e => {
@@ -75,7 +76,7 @@ function progress() {
     <h2>By module</h2><ul class="rows">${MODS.map(m => { const x = score(q => q.m === m.m); return `<li><p>${esc(m.name)}<small>${num(x.right)} right · ${num(x.tried)} tried · ${plural(x.n, 'question')}</small></p>${bar(x.p, m.name)}<b>${x.p}%</b></li>`; }).join('')}</ul>
     <h2>Weakest topics</h2>${weak.length ? `<ul class="rows">${weak.map(([k, t]) => topicRow(k, t.r, t.n)).join('')}</ul>` : '<p>Topics show up here once you\'ve answered at least 5 of their questions and got some wrong.</p>'}
     ${S.user ? reminderCard() : ''}
-    <div class="reset"><button class="link" id="reset">Reset progress</button><p id="sure" hidden>Clear every saved answer and flag? This can't be undone. <button class="btn small bad" id="yes">Yes, clear</button> <button class="btn small ghost" id="no">Keep</button></p></div>`;
+    <div class="reset"><button class="link" id="reset">Reset progress</button><p id="sure" hidden>Clear every saved answer, flag and page of working out? This can't be undone. <button class="btn small bad" id="yes">Yes, clear</button> <button class="btn small ghost" id="no">Keep</button></p></div>`;
   $('#drill').onclick = () => startRun(wrong, 'practice');
   $('#reset').onclick = () => { $('#sure').hidden = false; $('#no').focus(); };
   $('#no').onclick = () => { $('#sure').hidden = true; $('#reset').focus(); };
@@ -153,7 +154,7 @@ function unsubscribe(token) {
 }
 
 /* ---------- navigation ---------- */
-const PAGES = { '': ['', home], years: ['Choose your year', years, 1], year: ['Year 1', year1, 1], quiz: ['Quiz', quizPage, 1], results: ['Results', resultsPage, 1], progress: ['My progress', progress, 1],
+const PAGES = { '': ['', home], years: ['Choose your year', years, 1], year: ['Year 1', year1, 1], quiz: ['Quiz', quizPage, 1], results: ['Results', resultsPage, 1], workbook: ['My workbook', bookPage, 1], progress: ['My progress', progress, 1],
   login: ['Log in', login], signup: ['Create account', signup], forgot: ['Reset password', () => forgot()], 'new-password': ['New password', newPassword], account: ['Account', account] };
 let shown = null, entering;
 async function route(refresh) {
@@ -174,12 +175,12 @@ async function route(refresh) {
   }
   page[1]();
   if (!refresh) { view.classList.add('enter'); clearTimeout(entering); entering = setTimeout(() => view.classList.remove('enter'), 900); }
-  if (!refresh && shown !== null) { scrollTo(0, 0); view.focus({ preventScroll: true }); }
+  if (!refresh && shown !== null) { if (!/^#\/workbook\/.*\/\d+$/.test(hash)) scrollTo(0, 0); view.focus({ preventScroll: true }); }
   shown = hash;
 }
 function nav(name) {
-  const here = { login: 'account', signup: 'account', forgot: 'account', account: 'account', progress: 'progress', years: 'study', year: 'study', module: 'study', quiz: 'study', results: 'study' }[name];
-  $('#nav').innerHTML = [['study', 'years', 'Study'], ['progress', 'progress', 'Progress']]
+  const here = { login: 'account', signup: 'account', forgot: 'account', account: 'account', progress: 'progress', workbook: 'workbook', years: 'study', year: 'study', module: 'study', quiz: 'study', results: 'study' }[name];
+  $('#nav').innerHTML = [['study', 'years', 'Study'], ['workbook', 'workbook', 'Workbook'], ['progress', 'progress', 'Progress']]
     .map(([k, h, l]) => `<a href="#/${h}" ${k === here ? 'aria-current="page"' : ''}>${l}</a>`).join('');
   const a = $('#acct'); a.href = S.user ? '#/account' : '#/login'; a.textContent = S.user ? 'Account' : 'Log in'; a.toggleAttribute('aria-current', here === 'account');
 }
@@ -191,7 +192,7 @@ S.onChange(() => {
   const n = S.takeMoved(); if (n) toast(`${plural(n, 'answer')} from this device added to your account`);
   const name = location.hash.split('/')[1] || '';
   if (name === 'quiz') { nav(name); if (!S.st.run) location.replace('#/years'); return; }
-  if (['', 'years', 'year', 'module', 'progress', 'account'].includes(name)) route(true); else nav(name);
+  if (['', 'years', 'year', 'module', 'workbook', 'progress', 'account'].includes(name)) route(true); else nav(name);
 });
 
 /* ---------- live counter ---------- */

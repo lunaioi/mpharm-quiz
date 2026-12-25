@@ -51,6 +51,17 @@ create table if not exists public.flags (
   primary key (user_id, question_id)
 );
 
+-- Handwritten working out. Its id is the id of the attempt it belongs to.
+create table if not exists public.workings (
+  id          uuid primary key,
+  user_id     uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  question_id text not null check (question_id ~ '^[a-z0-9-]{2,20}:[a-z][0-9]{2}:[0-9]{1,4}$'),
+  ink         text not null check (length(ink) between 1 and 200000),
+  made_at     timestamptz not null default now()
+);
+create index if not exists workings_user on public.workings (user_id, question_id text_pattern_ops);
+create index if not exists attempts_question on public.attempts (user_id, question_id text_pattern_ops);
+
 -- Who studied on which day, for the live counter. Random ids only, kept for two weeks.
 create table if not exists public.visits (
   visitor   uuid not null,
@@ -67,14 +78,15 @@ alter table public.attempts   enable row level security;
 alter table public.answers    enable row level security;
 alter table public.study_days enable row level security;
 alter table public.flags      enable row level security;
+alter table public.workings   enable row level security;
 alter table public.visits     enable row level security;  -- no policies: nobody can read it directly
 
-revoke all on public.profiles, public.attempts, public.answers, public.study_days, public.flags, public.visits
+revoke all on public.profiles, public.attempts, public.answers, public.study_days, public.flags, public.workings, public.visits
   from anon, authenticated;
 grant select on public.profiles, public.answers, public.study_days to authenticated;
 grant update (reminder_on, reminder_slot) on public.profiles to authenticated;
 grant select, insert, update on public.attempts to authenticated;
-grant select, insert, update, delete on public.flags to authenticated;
+grant select, insert, update, delete on public.flags, public.workings to authenticated;
 
 drop policy if exists "own profile: read" on public.profiles;
 create policy "own profile: read" on public.profiles for select to authenticated
@@ -103,6 +115,10 @@ create policy "own days: read" on public.study_days for select to authenticated
 
 drop policy if exists "own flags" on public.flags;
 create policy "own flags" on public.flags for all to authenticated
+  using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
+
+drop policy if exists "own workings" on public.workings;
+create policy "own workings" on public.workings for all to authenticated
   using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
 
 -- ---------------------------------------------------------------- automatic bookkeeping
@@ -163,6 +179,7 @@ language sql security definer set search_path = '' as $$
   delete from public.attempts   where user_id = (select auth.uid());
   delete from public.answers    where user_id = (select auth.uid());
   delete from public.study_days where user_id = (select auth.uid());
+  delete from public.workings   where user_id = (select auth.uid());
   delete from public.flags      where user_id = (select auth.uid());
 $$;
 

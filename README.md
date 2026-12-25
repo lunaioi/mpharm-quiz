@@ -5,6 +5,9 @@ Free multiple-choice revision for MPharm pharmacy students: <https://lunaioi.git
 - 3,495 single-best-answer questions across five Year 1 modules, each with an explanation
 - Practice mode (answer after each question) or Exam mode (answers at the end), with a timer
 - Filter by topic, not tried, wrong last time or flagged
+- Working-out paper beside every question, for Apple Pencil, finger or mouse
+- A scientific calculator in every quiz, which works alongside the paper
+- A workbook with every question in order that fills in with your answers and working out
 - Progress by module, weakest topics and a study streak
 - Works without an account. Accounts keep your results across devices and can send a daily reminder email
 
