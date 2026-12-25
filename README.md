@@ -2,7 +2,8 @@
 
 Free multiple-choice revision for MPharm pharmacy students: <https://lunaioi.github.io/mpharm-quiz/>
 
-- 3,495 single-best-answer questions across five Year 1 modules, each with an explanation
+- 3,979 single-best-answer questions across five Year 1 modules, each with an explanation
+- Chemistry has two levels (Warm-up and Exam level), drawn structures, a reason for every wrong option, tips, and key words to tap
 - Practice mode (answer after each question) or Exam mode (answers at the end), with a timer
 - Filter by topic, not tried, wrong last time or flagged
 - Working-out paper beside every question, for Apple Pencil, finger or mouse

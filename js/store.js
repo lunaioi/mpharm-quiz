@@ -18,7 +18,7 @@ export function loadQuestions() {
     const n = {};
     Q = rows.map(r => {
       const topic = r[0] + ':' + r[1]; n[topic] = (n[topic] || 0) + 1;
-      const q = { id: topic + ':' + n[topic], m: r[0], topic, stem: r[2], opts: r[3], ok: r[4], why: r[5], ref: r[6] };
+      const q = { id: topic + ':' + n[topic], m: r[0], topic, stem: r[2], opts: r[3], ok: r[4], why: r[5], ref: r[6], ...r[7] };
       byId.set(q.id, q); return q;
     });
   }).catch(e => { loading = null; throw e; });

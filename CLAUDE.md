@@ -15,13 +15,15 @@ Home → choose year (Year 1 open; Years 2–4 locked) → module → pick topic
 - `js/paper.js`: the working-out paper beside a question. `js/book.js`: the workbook. `js/ink.js`: handwriting format, drawing, and pages kept in IndexedDB.
 - `config.js`: Supabase URL and anon key.
 - `mods.js`: `MODS`, the 5 modules and 190 topics (`m` module id, `c` topic code, `n` number, `t` title, `s` section). Module ids: `skills`, `physiology`, `wellbeing`, `law`, `chemistry`.
-- `questions.json`: one question per line, `[module, topicCode, stem, [5 options], correctIndex, explanation, source]`. 3,495 questions. `**bold**` and `^sup` are the only markup; everything else is escaped. Source may be empty.
+- `questions.json`: one question per line, `[module, topicCode, stem, [5 options], correctIndex, explanation, source]`. 3,979 questions. `**bold**` and `^sup` are the only markup; everything else is escaped. Source may be empty. Chemistry rows have an eighth item, an object: `no` (why each option is wrong, in option order, `""` for the right one), `tip`, `hard: 1` for Exam level, `pic` (`[file in pics/, width, height, alt text]`) and `after: 1` when the picture would give the answer away, so it shows only once they've answered.
+- `js/explain.js`: the explanation shown in the quiz, results and workbook. `js/words.js`: chemistry key words and short meanings, found in the text automatically. `pics/`: chemistry structures as SVG, named `topicCode-questionNumber.svg`.
 - `setup.sql`: tables, row level security and functions. Safe to run again. `reminders.sql`: daily emails through Brevo, run from pg_cron.
 - `vendor/`, `fonts/`: local copies of supabase-js and the fonts.
 
 ## Rules
 - A question's id is `module:topicCode:position within that topic`, counting from 1. Only ever append questions to the end of a topic. Never delete, reorder or move them, or rename a module id or topic code: saved results would point at the wrong question. To fix a question, edit it in place.
-- Options are already in order: never shuffle them.
+- Options are already in order (A to Z, or smallest number first): never shuffle them. In chemistry, keep `no` in the same order.
+- Only modules with `hard` questions show the Level choice (Both, Warm-up, Exam level).
 - Only the Supabase URL and anon key go in the code. Never a service_role key, and never the Brevo key.
 - Row level security on every table, so people only see their own rows. The live counter returns totals only.
 - Answers are saved in localStorage first, then sent to Supabase (`st.out` in `store.js`), so nothing is lost offline.

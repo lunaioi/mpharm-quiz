@@ -3,6 +3,7 @@ import { $, esc, md, num, plural, icon, pct, bar } from './ui.js';
 import { Q, st, user, topicHistory, inkOff } from './store.js';
 import { svg } from './ink.js';
 import { startRun } from './quiz.js';
+import { explain, picture, hardTag } from './explain.js';
 
 const L = 'ABCDE', day = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', day: '2-digit', month: '2-digit', year: 'numeric' });
 let cache = null, turn = 0, jumped = '';
@@ -42,8 +43,8 @@ function fill(qs, h) {
     const tries = exam.has(q.id) ? '' : got.map(x => { const a = x.choice !== undefined, ok = x.choice === q.ok;
       return `<div class="try"><p><b>${day.format(x.at)}</b> <span>${a ? `Attempt ${++n}` : 'Not answered'}</span>${a ? `<em class="${ok ? 'c' : 'y'}">${icon(ok ? 'tick' : 'cross')}You put ${L[x.choice]}</em>` : ''}</p>${x.ink ? svg(x.ink) : ''}</div>`; }).join('');
     const body = exam.has(q.id) ? '<p class="todo">In your exam now. It fills in when you finish.</p>'
-      : done ? `<p class="c">Answer: ${L[q.ok]}. ${md(q.opts[q.ok])}</p><p>${md(q.why)}</p>${tries}`
+      : done ? `<p class="c">Answer: ${L[q.ok]}. ${md(q.opts[q.ok])}</p>${explain(q, st.a[q.id]?.[2] ?? null)}${tries}`
       : `<ul class="blank">${q.opts.map((o, k) => `<li>${L[k]}. ${md(o)}</li>`).join('')}</ul>${tries}<p class="todo">Not answered yet</p>`;
-    return `<section class="ques" id="q${i + 1}"><b>${i + 1}</b><div><h3>${md(q.stem)}</h3>${body}</div></section>`;
+    return `<section class="ques" id="q${i + 1}"><b>${i + 1}</b><div><h3>${md(q.stem)}</h3>${hardTag(q)}${picture(q, false)}${body}</div></section>`;
   }).join('');
 }

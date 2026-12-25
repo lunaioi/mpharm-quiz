@@ -19,7 +19,7 @@ const SHORT = { skills: 'Skills', physiology: 'Physiology', wellbeing: 'Wellbein
 function home() {
   const mine = S.user && S.Q.length, rows = mine ? MODS.map(m => [SHORT[m.m], score(q => q.m === m.m).p]) : [['Law', 82], ['Physiology', 57], ['Chemistry', 31]];
   view.innerHTML = `
-    <section class="hero"><div><h1>Know it before<br>the exam asks</h1><p>${S.Q.length ? num(S.Q.length) : 'Nearly 3,500'} free MPharm questions with every answer explained.</p></div>
+    <section class="hero"><div><h1>Know it before<br>the exam asks</h1><p>${S.Q.length ? num(S.Q.length) : 'Nearly 4,000'} free MPharm questions with every answer explained.</p></div>
       <div class="acts">${S.user ? START + '<a class="btn glass" href="#/progress">My progress</a>' : JOIN + '<a class="btn glass" href="#/years">Start a quiz</a>'}</div></section>
     <section class="demo" id="tester"></section>
     ${resumeCard()}

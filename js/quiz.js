@@ -3,20 +3,22 @@ import { $, esc, md, num, plural, icon, pct, bar, clock, duration, celebrate } f
 import { Q, byId, TOPIC, st, save, uuid, recordAnswer, toggleFlag, studyPing } from './store.js';
 import { mountPaper, openPage, closePaper } from './paper.js';
 import { mountCalc, foldCalc } from './calc.js';
+import { explain, picture, hardTag } from './explain.js';
 
 const L = 'ABCDE';
 const COUNTS = [[10, '10'], [20, '20'], [50, '50'], [100, '100'], ['all', 'All']];
 const MODES = [['practice', 'Practice', 'Answer shown after each question'], ['exam', 'Exam', 'Answers at the end']];
 const POOLS = [['all', 'All questions'], ['new', 'Not tried yet'], ['wrong', 'Got wrong last time'], ['flag', 'Flagged']];
+const LEVELS = [['all', 'Both', 'A mix of the two'], ['warm', 'Warm-up', 'Learn the basics'], ['hard', 'Exam level', 'Harder, more thinking']];
 let onStats = () => {};
 export const setStatsHandler = f => onStats = f;
 
 /* ---------- set up ---------- */
-const picks = m => st.pick[m.m] ||= { topics: m.topics.map(t => t.c), count: 20, mode: 'practice', pool: 'all' };
+const picks = m => st.pick[m.m] ||= { topics: m.topics.map(t => t.c), count: 20, mode: 'practice', pool: 'all', level: 'all' };
 function pool(m, p) {
   const sel = new Set(p.topics.map(c => m.m + ':' + c));
   return Q.filter(q => {
-    if (!sel.has(q.topic)) return false;
+    if (!sel.has(q.topic) || p.level === 'warm' && q.hard || p.level === 'hard' && !q.hard) return false;
     const h = st.a[q.id];
     return p.pool === 'new' ? !h : p.pool === 'wrong' ? h && !h[0] : p.pool === 'flag' ? st.f[q.id] : true;
   }).map(q => q.id);
@@ -31,7 +33,7 @@ export function resumeCard() {
 }
 
 export function modulePage(m) {
-  const p = picks(m), tot = {}, right = {};
+  const p = picks(m), tot = {}, right = {}, levels = Q.some(q => q.m === m.m && q.hard); p.level ||= 'all';
   Q.forEach(q => { if (q.m === m.m) { tot[q.topic] = (tot[q.topic] || 0) + 1; if (st.a[q.id]?.[0]) right[q.topic] = (right[q.topic] || 0) + 1; } });
   const sum = o => Object.values(o).reduce((a, b) => a + b, 0), T = sum(tot), R = sum(right);
   const groups = []; m.topics.forEach(t => { const g = t.s || 'All topics'; if (groups.at(-1)?.[0] !== g) groups.push([g, []]); groups.at(-1)[1].push(t); });
@@ -52,14 +54,15 @@ export function modulePage(m) {
       </details>`).join('')}
       <fieldset><legend>2. How many questions</legend>${chips('count', COUNTS, p.count)}</fieldset>
       <fieldset><legend>3. Mode</legend>${chips('mode', MODES, p.mode)}</fieldset>
-      <fieldset><legend>4. Which questions</legend>${chips('pool', POOLS, p.pool)}</fieldset>
+      ${levels ? `<fieldset><legend>4. Level</legend>${chips('level', LEVELS, p.level)}</fieldset>` : ''}
+      <fieldset><legend>${levels ? 5 : 4}. Which questions</legend>${chips('pool', POOLS, p.pool)}</fieldset>
       <div class="go"><p id="avail" aria-live="polite"></p><button class="btn" id="start">Start quiz</button></div>
     </form>`;
 
   const form = $('#setup'), boxes = [...form.querySelectorAll('[data-t]')];
   const update = () => {
     p.topics = boxes.filter(b => b.checked).map(b => b.dataset.t);
-    p.count = form.count.value === 'all' ? 'all' : +form.count.value; p.mode = form.mode.value; p.pool = form.pool.value; save();
+    p.count = form.count.value === 'all' ? 'all' : +form.count.value; p.mode = form.mode.value; p.pool = form.pool.value; if (levels) p.level = form.level.value; save();
     groups.forEach(([, ts], i) => {
       const n = boxes.filter(b => b.dataset.in === String(i) && b.checked).length, box = form.querySelector(`[data-sec="${i}"]`);
       box.checked = n === ts.length; box.indeterminate = n > 0 && n < ts.length;
@@ -68,7 +71,7 @@ export function modulePage(m) {
     const n = pool(m, p).length;
     $('#avail').textContent = !p.topics.length ? 'Pick at least one topic.' : n
       ? `${plural(n, 'question')} ${n === 1 ? 'matches' : 'match'}. You'll get ${num(p.count === 'all' ? n : Math.min(n, p.count))}.`
-      : 'No questions match. Try another option in step 4.';
+      : `No questions match. Try another option in step ${levels ? '4 or 5' : 4}.`;
     $('#start').disabled = !n;
   };
   form.onchange = e => {
@@ -158,13 +161,13 @@ function draw(just) {
   $('#pbar').innerHTML = bar(Math.round(100 * (r.i + 1) / r.ids.length), 'Quiz progress');
   let run = 0; if (show && ok) for (let i = r.i; i >= 0 && r.ans[i] === byId.get(r.ids[i]).ok; i--) run++;
   $('#q').innerHTML = `
-    <p class="meta"><b>${esc(t.mod)}</b> ${esc(t.t)}</p>
-    <h1 class="stem">${md(q.stem)}</h1>
+    <p class="meta">${hardTag(q)}<b>${esc(t.mod)}</b> ${esc(t.t)}</p>
+    <h1 class="stem">${md(q.stem)}</h1>${picture(q, false)}
     <div class="opts${q.opts.every(o => o.length < 7) ? ' tiny' : ''}">${q.opts.map((o, k) => {
       const c = show ? (k === q.ok ? 'ok' : k === a ? 'bad' : 'dim') : k === a ? 'pick' : '';
       return `<button class="opt ${c}${just ? ' just' : ''}" data-k="${k}" ${show ? 'disabled' : `aria-pressed="${k === a}"`}><b>${c === 'ok' ? icon('tick') : c === 'bad' ? icon('cross') : L[k]}</b><span>${md(o)}${c === 'ok' ? '<i class="sr">, correct answer</i>' : c === 'bad' ? '<i class="sr">, your answer</i>' : ''}</span></button>`;
     }).join('')}</div>
-    <div class="fb ${ok ? 'good' : 'no'}" aria-live="polite">${show ? `<h2>${ok ? 'Correct' : `Not quite. The answer is ${L[q.ok]}.`}${run >= 3 ? `<span class="run">${run} in a row</span>` : ''}</h2><p>${md(q.why)}</p>${q.ref ? `<small>Source: ${esc(q.ref)}</small>` : ''}` : ''}</div>`;
+    <div class="fb ${ok ? 'good' : 'no'}" aria-live="polite">${show ? `<h2>${ok ? 'Correct' : `Not quite. The answer is ${L[q.ok]}.`}${run >= 3 ? `<span class="run">${run} in a row</span>` : ''}</h2>${explain(q, a)}` : ''}</div>`;
   $('.fb').hidden = !show;
   $('#prev').disabled = r.i === 0;
   $('#next').textContent = r.i === r.ids.length - 1 ? 'See results' : 'Next';
@@ -194,7 +197,7 @@ addEventListener('keydown', e => {
   if (i < 0 && /^[1-5]$/.test(e.key)) i = +e.key - 1;
   if (i >= 0) { answer(i); e.preventDefault(); }
   else if (e.key === 'ArrowLeft') go(-1);
-  else if (e.key === 'Enter' && !$('#next').disabled && (!e.target.closest('button,a') || e.target.dataset.k)) { go(1); e.preventDefault(); }
+  else if (e.key === 'Enter' && !$('#next').disabled && (!e.target.closest('button,a,summary') || e.target.dataset.k)) { go(1); e.preventDefault(); }
 });
 
 /* ---------- results ---------- */
@@ -226,9 +229,9 @@ export function resultsPage() {
     <div class="acts">${wrong.length ? '<button class="btn" id="retry">Retry the ones I got wrong</button>' : ''}<a class="btn ${wrong.length ? 'ghost' : ''}" href="#/${r.from ? 'module/' + r.from : 'year/1'}">New quiz</a></div>
     ${done.length ? `<h2>By topic</h2><ul class="rows">${Object.entries(by).sort((a, b) => a[1].r / a[1].n - b[1].r / b[1].n).map(([k, g]) => topicRow(k, g.r, g.n)).join('')}</ul>` : ''}
     <h2>Questions to look at again</h2>
-    ${wrong.length ? wrong.map(({ q, a }) => `<article class="card rev"><p class="meta">${esc(TOPIC[q.topic].t)}</p><h3>${md(q.stem)}</h3>
+    ${wrong.length ? wrong.map(({ q, a }) => `<article class="card rev"><p class="meta">${hardTag(q)}${esc(TOPIC[q.topic].t)}</p><h3>${md(q.stem)}</h3>${picture(q, false)}
       <p class="y">${a === null ? 'Skipped' : `Your answer: ${L[a]}. ${md(q.opts[a])}`}</p><p class="c">Correct: ${L[q.ok]}. ${md(q.opts[q.ok])}</p>
-      <p>${md(q.why)}</p>${q.ref ? `<small>Source: ${esc(q.ref)}</small>` : ''}<a class="see" href="#/workbook/${q.id.replaceAll(':', '/')}">See it in my workbook</a></article>`).join('') : '<p>None. Every answer was right.</p>'}`;
+      ${explain(q, a)}<a class="see" href="#/workbook/${q.id.replaceAll(':', '/')}">See it in my workbook</a></article>`).join('') : '<p>None. Every answer was right.</p>'}`;
   if (wrong.length) $('#retry').onclick = () => startRun(wrong.map(x => x.q.id), r.mode, 'all', r.from);
   if (party) { party = false; celebrate(); }
 }
