@@ -3,6 +3,7 @@ import { $, esc, num, plural, icon, pct, bar, toast } from './ui.js';
 import * as S from './store.js';
 import { modulePage, quizPage, resultsPage, resumeCard, startRun, topicRow, setStatsHandler } from './quiz.js';
 import { bookPage } from './book.js';
+import { testPage } from './test.js';
 
 const view = $('#view'), root = location.origin + location.pathname;
 const REMINDERS = [['morning', 'Morning', '8am'], ['afternoon', 'Afternoon', '1pm'], ['evening', 'Evening', '6pm']];
@@ -154,7 +155,7 @@ function unsubscribe(token) {
 }
 
 /* ---------- navigation ---------- */
-const PAGES = { '': ['', home], years: ['Choose your year', years, 1], year: ['Year 1', year1, 1], quiz: ['Quiz', quizPage, 1], results: ['Results', resultsPage, 1], workbook: ['My workbook', bookPage, 1], progress: ['My progress', progress, 1],
+const PAGES = { '': ['', home], years: ['Choose your year', years, 1], year: ['Year 1', year1, 1], quiz: ['Quiz', quizPage, 1], results: ['Results', resultsPage, 1], workbook: ['My workbook', bookPage, 1], test: ['Make a test', testPage, 1], progress: ['My progress', progress, 1],
   login: ['Log in', login], signup: ['Create account', signup], forgot: ['Reset password', () => forgot()], 'new-password': ['New password', newPassword], account: ['Account', account] };
 let shown = null, entering;
 async function route(refresh) {
@@ -179,7 +180,7 @@ async function route(refresh) {
   shown = hash;
 }
 function nav(name) {
-  const here = { login: 'account', signup: 'account', forgot: 'account', account: 'account', progress: 'progress', workbook: 'workbook', years: 'study', year: 'study', module: 'study', quiz: 'study', results: 'study' }[name];
+  const here = { login: 'account', signup: 'account', forgot: 'account', account: 'account', progress: 'progress', workbook: 'workbook', test: 'workbook', years: 'study', year: 'study', module: 'study', quiz: 'study', results: 'study' }[name];
   $('#nav').innerHTML = [['study', 'years', 'Study'], ['workbook', 'workbook', 'Workbook'], ['progress', 'progress', 'Progress']]
     .map(([k, h, l]) => `<a href="#/${h}" ${k === here ? 'aria-current="page"' : ''}>${l}</a>`).join('');
   const a = $('#acct'); a.href = S.user ? '#/account' : '#/login'; a.textContent = S.user ? 'Account' : 'Log in'; a.toggleAttribute('aria-current', here === 'account');
@@ -192,7 +193,7 @@ S.onChange(() => {
   const n = S.takeMoved(); if (n) toast(`${plural(n, 'answer')} from this device added to your account`);
   const name = location.hash.split('/')[1] || '';
   if (name === 'quiz') { nav(name); if (!S.st.run) location.replace('#/years'); return; }
-  if (['', 'years', 'year', 'module', 'workbook', 'progress', 'account'].includes(name)) route(true); else nav(name);
+  if (['', 'years', 'year', 'module', 'workbook', 'test', 'progress', 'account'].includes(name)) route(true); else nav(name);
 });
 
 /* ---------- live counter ---------- */

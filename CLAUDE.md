@@ -13,12 +13,13 @@ Home → choose year (Year 1 open; Years 2–4 locked) → module → pick topic
 - `js/app.js`: pages, hash routes, account forms, live counter. `js/quiz.js`: module page, quiz, timer, results. `js/store.js`: questions, saved results, Supabase sync. `js/ui.js`: icons, progress bars, celebration.
 - `js/calc.js`: the scientific calculator (quiz only). `js/sums.js`: its maths, with no eval; 2π multiplies before ÷, as on UK school calculators.
 - `js/paper.js`: the working-out paper beside a question. `js/book.js`: the workbook. `js/ink.js`: handwriting format, drawing, and pages kept in IndexedDB.
+- `js/test.js`: make a test. Questions are ticked in the workbook or added at random (up to 200, kept in `st.test`), then saved as a PDF or printed, with no working out. jsPDF loads only when needed. `fonts/print-*.ttf` is Figtree and `fonts/signs-*.ttf` is DejaVu Sans for Greek, small numbers, arrows and maths signs: a new sign outside those must be added to the font and to `SIGNS`.
 - `config.js`: Supabase URL and anon key.
 - `mods.js`: `MODS`, the 5 modules and 190 topics (`m` module id, `c` topic code, `n` number, `t` title, `s` section). Module ids: `skills`, `physiology`, `wellbeing`, `law`, `chemistry`.
 - `questions.json`: one question per line, `[module, topicCode, stem, [5 options], correctIndex, explanation, source]`. 3,979 questions. `**bold**` and `^sup` are the only markup; everything else is escaped. Source may be empty. Chemistry rows have an eighth item, an object: `no` (why each option is wrong, in option order, `""` for the right one), `tip`, `hard: 1` for Exam level, `pic` (`[file in pics/, width, height, alt text]`) and `after: 1` when the picture would give the answer away, so it shows only once they've answered.
 - `js/explain.js`: the explanation shown in the quiz, results and workbook. `js/words.js`: chemistry key words and short meanings, found in the text automatically. `pics/`: chemistry structures as SVG, named `topicCode-questionNumber.svg`.
 - `setup.sql`: tables, row level security and functions. Safe to run again. `reminders.sql`: daily emails through Brevo, run from pg_cron.
-- `vendor/`, `fonts/`: local copies of supabase-js and the fonts.
+- `vendor/`, `fonts/`: local copies of supabase-js, jsPDF and the fonts.
 
 ## Rules
 - A question's id is `module:topicCode:position within that topic`, counting from 1. Only ever append questions to the end of a topic. Never delete, reorder or move them, or rename a module id or topic code: saved results would point at the wrong question. To fix a question, edit it in place.

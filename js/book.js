@@ -4,6 +4,7 @@ import { Q, st, user, topicHistory, inkOff } from './store.js';
 import { svg } from './ink.js';
 import { startRun } from './quiz.js';
 import { explain, picture, hardTag } from './explain.js';
+import { startPicking, pickBox, pickTools, pickBar, wirePicking } from './test.js';
 
 const L = 'ABCDE', day = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', day: '2-digit', month: '2-digit', year: 'numeric' });
 let cache = null, turn = 0, jumped = '';
@@ -22,14 +23,16 @@ export function bookPage() {
     <div class="book"><nav class="toc" aria-label="Topics">${m.topics.map((x, k) => `${x.s && x.s !== m.topics[k - 1]?.s ? `<h3>${esc(x.s)}</h3>` : ''}<a href="${link(x)}" ${x === t ? 'aria-current="true"' : ''}><span>${x.n}. ${esc(x.t)}</span><small>${full(x.c)}%</small>${bar(full(x.c), x.t + ' filled in')}</a>`).join('')}</nav>
     <div class="pages"><label class="jump">Topic<select>${m.topics.map(x => `<option value="${x.c}" ${x === t ? 'selected' : ''}>${x.n}. ${esc(x.t)} (${full(x.c)}%)</option>`).join('')}</select></label>
       <h2>${t.n}. ${esc(t.t)}</h2><p class="filled">${num(qs.length - blank.length)} of ${plural(qs.length, 'question')} filled in</p>
-      ${blank.length ? `<button class="btn small" id="fill">Answer the blank ones</button>` : ''}
+      <div class="acts">${blank.length && !st.test.on ? `<button class="btn small" id="fill">Answer the blank ones</button>` : ''}${st.test.on ? '' : startPicking()}</div>
+      ${pickTools(m, t)}
       <div id="qs"></div>
-      <div class="acts">${prev ? `<a class="btn ghost" href="${link(prev)}">Previous topic</a>` : ''}${next ? `<a class="btn ghost" href="${link(next)}">Next topic</a>` : ''}</div></div></div>`;
+      <div class="acts">${prev ? `<a class="btn ghost" href="${link(prev)}">Previous topic</a>` : ''}${next ? `<a class="btn ghost" href="${link(next)}">Next topic</a>` : ''}</div>${pickBar()}</div></div>`;
   const toc = $('.toc'), on = toc.querySelector('[aria-current]');
   toc.scrollTop = keep ?? on.offsetTop - 80;
   $('.jump select').onchange = e => location.hash = `#/workbook/${m.m}/${e.target.value}`;
   const tab = $('.tabs [aria-current]'); $('.tabs').scrollLeft = tab.offsetLeft - ($('.tabs').clientWidth - tab.offsetWidth) / 2;
-  if (blank.length) $('#fill').onclick = () => startRun(blank.map(q => q.id), 'practice', 'all', m.m);
+  wirePicking(m, t, bookPage);
+  if ($('#fill')) $('#fill').onclick = () => startRun(blank.map(q => q.id), 'practice', 'all', m.m);
 
   const mine = ++turn, who = (user?.id || '') + key, jump = () => { if (at) $('#q' + CSS.escape(at))?.scrollIntoView({ block: 'start' }); };
   if (cache?.who === who) fill(qs, cache.h); else fill(qs, null);
@@ -45,6 +48,6 @@ function fill(qs, h) {
     const body = exam.has(q.id) ? '<p class="todo">In your exam now. It fills in when you finish.</p>'
       : done ? `<p class="c">Answer: ${L[q.ok]}. ${md(q.opts[q.ok])}</p>${explain(q, st.a[q.id]?.[2] ?? null)}${tries}`
       : `<ul class="blank">${q.opts.map((o, k) => `<li>${L[k]}. ${md(o)}</li>`).join('')}</ul>${tries}<p class="todo">Not answered yet</p>`;
-    return `<section class="ques" id="q${i + 1}"><b>${i + 1}</b><div><h3>${md(q.stem)}</h3>${hardTag(q)}${picture(q, false)}${body}</div></section>`;
+    return `<section class="ques" id="q${i + 1}"><b>${i + 1}</b><div><h3>${md(q.stem)}</h3>${hardTag(q)}${picture(q, false)}${pickBox(q)}${body}</div></section>`;
   }).join('');
 }

@@ -27,7 +27,7 @@ export function loadQuestions() {
 /* ---------- state ---------- */
 // a: latest answers {id: [right 1/0, time, choice]}   f: flags   d: {day: answers given}
 // out / fout: answers and flags still to be sent      run / last: quiz in progress / last results
-const blank = () => ({ a: {}, f: {}, d: {}, out: {}, fout: {}, run: null, last: null, pick: {} });
+const blank = () => ({ a: {}, f: {}, d: {}, out: {}, fout: {}, run: null, last: null, pick: {}, test: { ids: [], title: '', key: 'short', mix: 0 } });
 export let user = null, profile = null;
 export let st = blank();
 const KEY = () => 'mpq:' + (user ? 'u:' + user.id : 'guest');
@@ -182,7 +182,7 @@ function setUser(u) {
     Object.assign(st.out, guest.out); Object.assign(st.f, guest.f); for (const k in guest.f) st.fout[k] = 1;
     for (const [k, v] of Object.entries(guest.a)) if (!st.a[k] || st.a[k][1] < v[1]) st.a[k] = v;
     for (const [k, v] of Object.entries(guest.d)) st.d[k] = (st.d[k] || 0) + v;
-    st.run = guest.run || st.run; st.last = guest.last || st.last;
+    st.run = guest.run || st.run; if (guest.test.ids.length) st.test = guest.test; st.last = guest.last || st.last;
     localStorage.removeItem('mpq:guest'); save();
     moved = n;
     const to = 'u:' + u.id; chain = chain.then(() => movePages('guest', to)).catch(() => {});
