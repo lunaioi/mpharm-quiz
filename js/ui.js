@@ -15,6 +15,10 @@ const ICONS = {
 };
 export const icon = n => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n] || ''}</svg>`;
 
+// The streak flame: red once you've studied today, grey until then.
+let flames = 0;
+export const flame = lit => { const g = 'fl' + ++flames; return `<svg class="flame" viewBox="0 0 24 28" aria-hidden="true"><defs><linearGradient id="${g}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${lit ? '#ff6a3d' : '#a9b4c8'}"/><stop offset="1" stop-color="${lit ? '#d81f26' : '#8793ab'}"/></linearGradient></defs><path d="M13 1c1 5-6 8-8 13-2.200 5.500 1 13 7.500 13S22 21.500 21 16c-.6-3.200-2.500-5-3-8-1.500 1-2.300 2.400-2.500 4C15 8 15.500 4 13 1z" fill="url(#${g})"/><path d="M12.500 25c-3 0-4.500-2.300-4-4.800.4-2 2.500-3.200 3-5.700 2.500 1.700 5 4 4.700 6.800-.2 2.200-1.600 3.700-3.700 3.700z" fill="${lit ? '#ffc65c' : '#dbe2ec'}"/></svg>`; };
+
 // A percentage that never rounds real progress down to nothing, or unfinished up to 100.
 export function pct(a, b) {
   if (!b || !a) return 0;

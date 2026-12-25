@@ -1,6 +1,6 @@
 // Module page (set up a quiz), the quiz itself, and the results.
 import { $, esc, md, num, plural, icon, pct, bar, clock, duration, celebrate } from './ui.js';
-import { Q, byId, TOPIC, st, save, uuid, recordAnswer, toggleFlag, studyPing } from './store.js';
+import { Q, byId, TOPIC, st, save, uuid, recordAnswer, toggleFlag, studyPing, addTime } from './store.js';
 import { mountPaper, openPage, closePaper } from './paper.js';
 import { mountCalc, foldCalc } from './calc.js';
 import { explain, picture, hardTag } from './explain.js';
@@ -100,7 +100,7 @@ const inQuiz = () => location.hash === '#/quiz' && st.run;
 function tick() {
   const now = performance.now();
   if (inQuiz() && !document.hidden) {
-    if (last) st.run.ms += Math.min(now - last, 3000);
+    if (last) count(now - last);
     const el = $('#clock'); if (el) el.textContent = clock(st.run.ms);
     if (st.run.ans.some(a => a !== null) && now - lastPing > 60000 && now - lastAct < 300000) ping();
   }
@@ -108,7 +108,10 @@ function tick() {
 }
 setInterval(tick, 1000);
 document.addEventListener('visibilitychange', () => { if (document.hidden) { tick0(); if (st.run) save(); } last = performance.now(); });
-function tick0() { if (inQuiz() && last) st.run.ms += Math.min(performance.now() - last, 3000); }
+function tick0() { if (inQuiz() && last) count(performance.now() - last); }
+// Study time for the league table also stops after five minutes without touching anything.
+let used = 0; for (const e of ['pointerdown', 'pointermove', 'keydown', 'scroll']) addEventListener(e, () => used = performance.now(), { passive: true, capture: true });
+function count(ms) { ms = Math.min(ms, 3000); st.run.ms += ms; if (performance.now() - used < 300000) addTime(ms); }
 addEventListener('pagehide', () => { if (st.run) save(); });
 addEventListener('hashchange', () => { if (location.hash !== '#/quiz') { document.body.classList.remove('tooled', 'both', 'sheeted'); closePaper(); } });
 function ping() { lastPing = performance.now(); studyPing().then(s => s && onStats(s)).catch(() => {}); }
